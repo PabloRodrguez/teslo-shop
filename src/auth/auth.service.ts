@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -23,5 +23,14 @@ export class AuthService {
     }
   }
 
+  private handleDBErrors(error: any) {
+    if (error.code === '23505') {
+      throw new BadRequestException(error.detail);
+    }else{
+      console.log(error)
+      throw new BadRequestException('Unexpected error, check server logs');
+    }
+
+  }
 
 }
