@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import { Repository } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+import { LoginUserDto, CreateUserDto } from './dto';
 
 @Injectable()
 export class AuthService {
@@ -15,15 +15,36 @@ export class AuthService {
 
   async create(createUserDto: CreateUserDto) {
     try {
-      const user = this.userRepository.create(createUserDto)
+      const {password, ...userData} = createUserDto;
+      const user = this.userRepository.create({
+        ...userData,
+        password: bcrypt.hashSync(password,10)
+      })
       await this.userRepository.save(user);
-      return user
+      const {password: _, ...userWithoutPassword} = user;
+      return userWithoutPassword;
     } catch (error) {
-      console.log('Error creating user:', error);
+      this.handleDBErrors(error);
     }
   }
+  async login(loginUserDto: LoginUserDto) {
+    
+      const {password, email} = loginUserDto;
+      const user = await this.userRepository.findOne({
+        where: {email},
+        select: {email: true, password: true}
 
-  private handleDBErrors(error: any) {
+      })
+      if(!user){
+        throw new BadRequestException('Credentials are not valid');
+      }
+      if(!bcrypt.compareSync(password, user.password)){
+        throw new BadRequestException('Credentials are not valid');
+      }
+      return user;
+    
+    }
+  private handleDBErrors(error: any): never {
     if (error.code === '23505') {
       throw new BadRequestException(error.detail);
     }else{
